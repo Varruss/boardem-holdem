@@ -4,7 +4,7 @@
 
 - **Vision:** Board'em Hold'em is a single-player strategy card game: poker on a Scrabble-style board. The player and a computer opponent take turns placing playing cards on a shared grid. Lines form poker hands, number cards deal damage, face cards give power-ups and Jokers are wild. Gold is both health and the currency for buying Jokers between fights. It should feel like its own game, not a Balatro knock-off. It also has same-device and online two-player modes, a 9-fight run with bosses, and a practice fight that teaches the game.
 - **Platform:** A web game (TypeScript + Vite) that anyone can play from a link. It is hosted on Firebase Hosting at https://boardem-holdem.web.app, and online play uses a Firebase Realtime Database.
-- **Stack:** TypeScript, Vite, Vitest (with happy-dom), and Firebase. `README.md` has the code layout, the hosting setup and the database rules.
+- **Stack:** TypeScript, Vite, Vitest (with happy-dom), and Firebase. `README.md` has the commands, hosting and database setup; the code is in `src/`, one file per part of the game, each test file next to the file it tests.
 
 ## Commands
 
