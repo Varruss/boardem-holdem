@@ -1,0 +1,1406 @@
+:root {
+  /* One "pixel" of the art; frames and shadows are drawn in steps of this. */
+  --px: 3px;
+  --felt: #1f4f9a;
+  --panel: #0f2350;
+  --ink: #0a1022;
+  --text: #f4ecd2;
+  --muted: #a9bde6;
+  --card: #f4ecd2;
+  --card-shade: #d8c9a0;
+  --card-red: #c8322b;
+  --card-black: #1b1d26;
+  --player: #45d6ff;
+  --computer: #ff6b4a;
+  --gold: #f4c542;
+  --gold-dark: #8a5a12;
+  font-family: "Pixelify Sans", system-ui, sans-serif;
+  font-size: 17px;
+  color: var(--text);
+  background: var(--felt);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --felt: #183d78;
+    --panel: #0b1a3d;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+.joker-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.5rem;
+  margin: 0 0 0.6rem;
+}
+
+.joker-count {
+  font-size: 0.85rem;
+}
+
+.fight-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.6rem;
+  margin: 0 0 0.7rem;
+}
+
+.fight-row .fight-label,
+.fight-row .joker-list {
+  margin: 0;
+}
+
+/* In a fight the chips sit next to the fight number, so the count would only crowd them. */
+.fight-row .joker-count {
+  display: none;
+}
+
+.joker-chip {
+  padding: 0.1rem 0.5rem;
+  border: 2px solid var(--gold);
+  background: var(--panel);
+  color: var(--gold);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.joker-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 2px solid var(--gold);
+  background: var(--ink);
+  color: var(--gold);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.kaleidoscope {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#app {
+  /* Each board cell: as big as the window height allows, within limits. */
+  /* (Leaves room for the page padding and the board's frame and gaps.) */
+  --cell: clamp(2.4rem, calc((100vh - 6rem) / 15), 4.25rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.5rem;
+  padding: 1rem;
+}
+
+.board-area {
+  /* On a phone the 15x15 board is wider than the screen, so it scrolls in its box. */
+  max-width: 100%;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: var(--px);
+}
+
+/* On phones, keep the board to about half the screen so the hand stays in view. */
+@media (max-width: 700px) {
+  .board-area {
+    max-height: 52vh;
+  }
+}
+
+.sidebar {
+  flex: 1 1 22rem;
+  max-width: 28rem;
+}
+
+/* Text that sits right on the moving background gets a crisp dark outline, so it stays readable. */
+.fight-label,
+.status,
+.run-end,
+.sidebar h2,
+.shop h2,
+.shop-intro,
+.shop-message,
+.joker-count {
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink),
+    2px 2px 0 var(--ink),
+    -2px 2px 0 var(--ink),
+    2px -2px 0 var(--ink),
+    -2px -2px 0 var(--ink);
+}
+
+/* On laptops and bigger, the whole game fits in the window with no page scrolling. */
+@media (min-width: 900px) {
+  #app {
+    /* The board shrinks for short windows and for narrow ones (leaving the side column room). */
+    --cell: clamp(2rem, min(calc((100vh - 6rem) / 15), calc((100vw - 27rem) / 15)), 4.25rem);
+    flex-wrap: nowrap;
+    height: 100vh;
+  }
+
+  .sidebar {
+    /* On tall screens, as wide as four of the biggest hand cards the height
+       allows (see .hand-card below), so the cards grow instead of leaving empty
+       space beside the board (Jonas, 2026-11-28). Laptops keep 28rem. */
+    max-width: max(28rem, calc((100vh - 32rem) * 20 / 14 + 3rem));
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+    /* In a window too short for everything (like an app's side pane), the
+       column scrolls rather than squeezing the cards. Padding leaves room for
+       the pixel frames, which are drawn just outside each box. */
+    overflow-y: auto;
+    padding: var(--px);
+  }
+
+  /* The messages always show in full; a column too tall for the window
+     scrolls as a whole instead of hiding them in a one-line box. */
+  .sidebar-info {
+    flex: none;
+    /* Room for the pixel frames, which are drawn just outside each box. */
+    padding: var(--px);
+  }
+
+  /* The gold, whose turn it is, and the hand and buttons always keep their space. */
+  .sidebar-standing,
+  .play-area {
+    flex: none;
+  }
+
+  /* The walkthrough floats over the board's bottom-left corner instead of
+     taking space from the side column, which has none to spare. */
+  .sidebar > .tutorial {
+    position: fixed;
+    left: 2rem;
+    bottom: 2rem;
+    z-index: 10;
+    /* A set width, so pushing it against the window's edge can't squeeze its
+       text into a narrow column. */
+    width: min(22rem, calc(100vw - 4rem));
+    box-sizing: border-box;
+    margin: 0;
+  }
+
+  .sidebar > .tutorial .tutorial-drag {
+    display: block;
+  }
+
+  .sidebar-standing {
+    margin-bottom: 0.5rem;
+  }
+
+  .play-area h2 {
+    margin: 0.6rem 0;
+  }
+
+  .hand {
+    gap: 0.75rem 0.9rem;
+  }
+
+  /* Cards are as big as the column allows, but short enough that both rows fit
+     with the gold and messages still in view above them. In a short window
+     they stop shrinking at 4rem so they stay readable. When the column still
+     overflows, the game sets --hand-card-width to shrink them a little more. */
+  .hand-card,
+  .hand-slot,
+  .card-back {
+    width: 100%;
+    max-width: min(var(--hand-card-width, 100%), max(4rem, calc((100vh - 32rem) * 5 / 14)));
+    justify-self: center;
+  }
+
+  .actions {
+    margin-top: 0.9rem;
+  }
+
+  /* One row of eight, picked by the game when it gives bigger cards (wide,
+     short windows). The column fills the space beside the board, and a card
+     may be as tall as the room left over by everything else in the column. */
+  .sidebar.one-row-hand {
+    max-width: none;
+  }
+
+  .one-row-hand .hand {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.75rem 0.6rem;
+  }
+
+  .one-row-hand .hand-card,
+  .one-row-hand .hand-slot,
+  .one-row-hand .card-back {
+    max-width: min(var(--hand-card-width, 100%), max(4rem, calc((100vh - 26rem) * 5 / 7)));
+  }
+}
+
+/* A pixel frame: four hard shadows, one per side, leave the corners notched. */
+.pixel-frame,
+.gold-panel,
+.board,
+.hand-card,
+.card-back,
+.cell.filled,
+.new-game,
+.rules-open,
+.rules-close,
+.tutorial-start,
+.tutorial-button,
+.play-again,
+.shop-buy,
+.actions button {
+  border: none;
+  border-radius: 0;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--frame, var(--ink)),
+    0 var(--px) 0 0 var(--frame, var(--ink)),
+    calc(var(--px) * -1) 0 0 0 var(--frame, var(--ink)),
+    var(--px) 0 0 0 var(--frame, var(--ink));
+}
+
+.top {
+  display: flex;
+  /* On phones the buttons drop below the title instead of widening the page. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  /* Same space as between the two gold boxes, so the header doesn't touch them. */
+  margin-bottom: 0.9rem;
+}
+
+h1 {
+  margin: 0;
+  white-space: nowrap;
+  font-family: "Press Start 2P", monospace;
+  /* The name is 16 letters wide, so on phones it shrinks to stay on one line. */
+  font-size: min(1.3rem, 5.2vw);
+  color: var(--gold);
+  text-shadow:
+    var(--px) var(--px) 0 var(--gold-dark),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--ink);
+}
+
+h2 {
+  margin: 1rem 0 1rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.65rem;
+  color: var(--text);
+  font-weight: 400;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* Chunky arcade buttons that press down when clicked. */
+.new-game,
+.rules-open,
+.rules-close,
+.tutorial-start,
+.tutorial-button,
+.play-again,
+.shop-buy,
+.actions button {
+  position: relative;
+  padding: 0.55rem 0.9rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--gold);
+  --frame: var(--ink);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    inset 0 calc(var(--px) * -2) 0 0 var(--gold-dark);
+}
+
+.new-game:active,
+.rules-open:active,
+.rules-close:active,
+.tutorial-start:active,
+.tutorial-button:active,
+.play-again:active,
+.shop-buy:active:not(:disabled),
+.actions button:active:not(:disabled) {
+  top: var(--px);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+}
+
+.actions .secondary,
+.tutorial-start {
+  background: var(--muted);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    inset 0 calc(var(--px) * -2) 0 0 #6a7fae;
+}
+
+.play-again {
+  display: block;
+  margin: 0.25rem auto 0.9rem;
+  font-size: 0.75rem;
+}
+
+.scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+}
+
+.gold-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--panel);
+  border-left: calc(var(--px) * 2) solid var(--side);
+}
+
+.gold-panel.player {
+  --side: var(--player);
+}
+
+.gold-panel.computer {
+  --side: var(--computer);
+}
+
+.gold-panel.active {
+  --frame: var(--gold);
+}
+
+.gold-label {
+  color: var(--muted);
+}
+
+.gold-amount {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 1.1rem;
+  color: var(--gold);
+  text-shadow: var(--px) var(--px) 0 var(--ink);
+}
+
+.coin-sprite {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+}
+
+.status {
+  margin: 0.9rem 0 0.25rem;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.status.over-player,
+.status.over-computer {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  text-shadow: var(--px) var(--px) 0 var(--ink);
+}
+
+.status.over-player {
+  color: var(--gold);
+}
+
+/* Why the placed cards can't be played, in plain red like the other problem
+   messages, without the dark outline (Jonas finds plain red simpler). */
+.status.refused {
+  color: var(--computer);
+  text-shadow: none;
+}
+
+.status.over-computer {
+  color: var(--computer);
+}
+
+.last-move {
+  margin: 0 0 0.4rem;
+  text-align: center;
+  color: var(--muted);
+  min-height: 1.3em;
+}
+
+.board {
+  /* Size the box to all its columns, even when that is wider than the screen. */
+  width: max-content;
+  display: grid;
+  grid-template-columns: repeat(var(--board-size), var(--cell));
+  gap: var(--px);
+  padding: calc(var(--px) * 2);
+  /* See-through, so the kaleidoscope shows behind the empty cells. Cards are solid. */
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
+}
+
+.cell {
+  /* Lets the card inside size its text to the cell (cqi = % of cell width). */
+  container-type: inline-size;
+  aspect-ratio: 1;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.cell.legal {
+  background: var(--gold);
+  opacity: 0.55;
+  /* steps() makes it blink like an old game instead of fading smoothly. */
+  animation: blink 0.9s steps(2, jump-none) infinite;
+}
+
+.cell.legal:hover,
+.cell.legal:focus-visible {
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes blink {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell.legal {
+    animation: none;
+  }
+}
+
+.cell.filled {
+  --frame: var(--ink);
+  background: var(--card);
+  /* Owner's color as a solid stripe along the bottom of the card. */
+  background-image: linear-gradient(to top, var(--owner-color) calc(var(--px) * 2), transparent 0);
+}
+
+.cell.player {
+  --owner-color: var(--player);
+}
+
+.cell.computer {
+  --owner-color: var(--computer);
+}
+
+.cell.last {
+  --frame: var(--gold);
+}
+
+.cell.staged {
+  --frame: var(--gold);
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+/* The cards that made a poker hand: blinking while you line it up, solid after. */
+.cell.scored {
+  --frame: var(--gold);
+  background-color: #ffd95a;
+}
+
+.cell.in-hand {
+  --frame: var(--gold);
+  animation: hand-blink 0.7s steps(2, jump-none) infinite;
+}
+
+@keyframes hand-blink {
+  from {
+    --frame: var(--gold);
+  }
+  to {
+    --frame: #fff1a8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell.in-hand {
+    animation: none;
+  }
+}
+
+.card-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqi;
+  height: 100%;
+  padding-bottom: 6cqi;
+}
+
+.card-face.red {
+  color: var(--card-red);
+}
+
+.card-face.black {
+  color: var(--card-black);
+}
+
+.card-rank {
+  font-family: "Press Start 2P", monospace;
+  font-size: 30cqi;
+  line-height: 1;
+}
+
+.suit-sprite {
+  width: 40cqi;
+  height: 40cqi;
+}
+
+.hand {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem 0.9rem;
+  padding: 0 var(--px);
+}
+
+.hand-card {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  background: var(--card);
+  /* A shaded pixel edge along the bottom makes the card look thick. */
+  background-image: linear-gradient(to top, var(--card-shade) calc(var(--px) * 2), transparent 0);
+}
+
+.hand-card .card-rank {
+  font-size: 28cqi;
+}
+
+.hand-card .suit-sprite {
+  width: 40cqi;
+  height: 40cqi;
+}
+
+.hand-card[aria-pressed="true"] {
+  --frame: var(--gold);
+  top: calc(var(--px) * -3);
+}
+
+.hand-card.discarding[aria-pressed="true"] {
+  --frame: var(--computer);
+  opacity: 0.6;
+}
+
+.hand-card:disabled {
+  opacity: 0.55;
+}
+
+/* Lets a finger drag a card instead of scrolling the page. */
+.hand-card:not(:disabled) {
+  touch-action: none;
+}
+
+/* The copy of a card that follows the pointer while it's dragged to the board. */
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0.9;
+  --frame: var(--gold);
+  transform: rotate(-4deg);
+}
+
+/* The glowing spot a dragged card would land on if let go now. */
+.cell.legal.drop-target {
+  opacity: 1;
+  animation: none;
+}
+
+.hand-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 5 / 7;
+  border: var(--px) dashed rgba(244, 236, 210, 0.3);
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+  margin-top: 1.1rem;
+}
+
+.actions button {
+  min-height: 2.75rem;
+}
+
+/* "Your hand", and in the shop a heading with its way back at the far end of the same line. */
+.hand-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.hand-heading .actions {
+  margin: 0;
+}
+
+/* The row is as tall as the heading's own margins used to make it, so the button clears the cards below. */
+.hand-heading h2 {
+  margin: 0;
+}
+
+.play-area .hand-heading {
+  min-height: 2.25rem;
+  margin: 0.15rem 0 0.65rem;
+}
+
+.play-area .hand-heading button {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.9rem;
+}
+
+.actions button:disabled,
+.shop-buy:disabled {
+  opacity: 0.4;
+}
+
+.problem {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  color: var(--computer);
+}
+
+.clock {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* The last turns stand out, so the player knows it's time for a final push. */
+.clock.final {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.last-move p {
+  margin: 0 0 0.4rem;
+}
+
+/* The scoring math: hand name, then multiplier × cards = result for each side. */
+.breakdown {
+  flex-basis: 100%;
+  padding: 0.5rem 0.75rem;
+  background: var(--panel);
+  text-align: left;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+}
+
+.breakdown-title {
+  margin-bottom: 0.3rem;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.math-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--text);
+}
+
+.math-sum {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6rem;
+  line-height: 1.8;
+  text-align: right;
+}
+
+.power-line {
+  margin-top: 0.25rem;
+  color: var(--gold);
+}
+
+.shield-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
+.shield-sprite {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+
+/* A one-line score summary (last move, this turn); clicking it shows the math. */
+.score-summary {
+  flex-basis: 100%;
+  /* Without this, the one-line summary (long with several Jokers) holds the box
+     at its full width, past the column, and a sideways scroll bar appears. */
+  min-width: 0;
+}
+
+/* One line, always: a wrapped summary pushed Play out of view on small laptops. Anything cut off is in the math. */
+.score-summary summary {
+  overflow: hidden;
+  color: var(--gold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.score-summary[open] summary {
+  margin-bottom: 0.4rem;
+}
+
+.last-move .blocked-line {
+  color: var(--computer);
+  font-weight: 600;
+}
+
+/* Sudden death: a blinking red banner, like an arcade game's final round. */
+.sudden-death {
+  margin: 0.9rem 0 0;
+  padding: 0.5rem;
+  text-align: center;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.75rem;
+  color: var(--card);
+  background: var(--card-red);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+  animation: sudden-death-blink 1s steps(2, jump-none) infinite;
+}
+
+@keyframes sudden-death-blink {
+  from {
+    background: var(--card-red);
+  }
+  to {
+    background: #8f1d17;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sudden-death {
+    animation: none;
+  }
+}
+
+.power-line.sudden-death-line {
+  color: var(--computer);
+  font-weight: 600;
+}
+
+.header-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* The walkthrough's prompt box and the New game choice: gold-framed so they stand out. */
+.tutorial,
+.mode-choice {
+  --frame: var(--gold);
+  margin: 0.9rem 0 0;
+  padding: 0.6rem 0.75rem 0.75rem;
+  background: var(--panel);
+  line-height: 1.4;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--gold),
+    0 var(--px) 0 0 var(--gold),
+    calc(var(--px) * -1) 0 0 0 var(--gold),
+    var(--px) 0 0 0 var(--gold);
+}
+
+.mode-choice {
+  margin: 0.25rem 0 0.9rem;
+}
+
+.tutorial p,
+.mode-choice p {
+  margin: 0 0 0.5rem;
+}
+
+/* The grip for dragging the floating practice box; hidden where it can't float. */
+.tutorial-drag {
+  display: none;
+  margin: -0.3rem 0 0.4rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.tutorial-drag:active {
+  cursor: grabbing;
+}
+
+.tutorial-title {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6rem;
+  color: var(--gold);
+}
+
+.tutorial-button {
+  margin-right: 0.75rem;
+}
+
+/* The practice fight: which step of how many, and what to do next. */
+.tutorial-count {
+  margin-bottom: 0.3rem;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.tutorial-hint {
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.board-area.idle {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Where the board stacks above the side column, put the lobby first so nobody scrolls to find it. */
+@media (max-width: 899px) {
+  .board-area.idle {
+    order: 1;
+  }
+}
+
+.room-code {
+  font-family: "Press Start 2P", monospace;
+  font-size: 1rem;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+}
+
+.join-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.room-code-input {
+  width: 8rem;
+  font: inherit;
+  font-size: 1rem;
+  text-transform: uppercase;
+}
+
+.lobby-error {
+  color: #ff8a8a;
+}
+
+/* What the current walkthrough step is about: a pulsing gold outline. */
+.tutorial-focus {
+  outline: calc(var(--px) * 2) solid var(--gold);
+  outline-offset: calc(var(--px) * 2);
+  animation: tutorial-pulse 0.9s steps(2) infinite alternate;
+}
+
+@keyframes tutorial-pulse {
+  to {
+    outline-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-focus {
+    animation: none;
+  }
+}
+
+/* The Rules panel slides in from the right over the game. */
+.rules-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(10, 16, 34, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s steps(3);
+}
+
+.rules-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.rules-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  width: min(26rem, 100vw);
+  overflow-y: auto;
+  padding: 0 1.1rem 1.5rem;
+  background: var(--panel);
+  color: var(--muted);
+  line-height: 1.45;
+  border-left: calc(var(--px) * 2) solid var(--gold);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 0.25s steps(5),
+    visibility 0s 0.25s;
+}
+
+.rules-panel.open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.25s steps(5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rules-panel,
+  .rules-panel.open,
+  .rules-backdrop {
+    transition: none;
+  }
+}
+
+/* The title and close button stay put while the rules scroll under them. */
+.rules-top {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0 0.75rem;
+  background: var(--panel);
+}
+
+.rules-top h2 {
+  margin: 0;
+  font-family: "Press Start 2P", monospace;
+  font-size: 1rem;
+  color: var(--gold);
+}
+
+.rules-close {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  font-size: 1.1rem;
+}
+
+.rules-section h3 {
+  margin: 1.1rem 0 0.4rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.7rem;
+  color: var(--text);
+}
+
+.rules-section p {
+  margin: 0.4rem 0;
+}
+
+.rules-section ul,
+.rules-section ol {
+  margin: 0.4rem 0;
+  padding-left: 1.25rem;
+}
+
+.rules-section li {
+  margin-bottom: 0.3rem;
+}
+
+.rules-section .hands-guide {
+  padding: 0;
+  list-style: none;
+}
+
+.hands-guide li {
+  margin-bottom: 0.9rem;
+}
+
+.hands-guide p {
+  margin: 0.15rem 0 0.35rem;
+}
+
+.hand-title {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hand-title .multiplier {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.75rem;
+  color: var(--gold);
+}
+
+.mini-cards {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.mini-card {
+  container-type: inline-size;
+  width: 2.2rem;
+  aspect-ratio: 5 / 7;
+  background: var(--card);
+  background-image: linear-gradient(to top, var(--card-shade) var(--px), transparent 0);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+}
+
+/* Pass-and-play: the next player's cards, face down until they're ready. */
+.card-back {
+  aspect-ratio: 5 / 7;
+  background-color: var(--computer);
+  background-image: conic-gradient(rgba(0, 0, 0, 0.18) 25%, transparent 0 50%, rgba(0, 0, 0, 0.18) 0 75%, transparent 0);
+  background-size: calc(var(--px) * 4) calc(var(--px) * 4);
+  border: calc(var(--px) * 2) solid var(--card);
+}
+
+/* Which fight of the run this is, between the header and the gold boxes. */
+.fight-label {
+  margin: 0 0 0.7rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.65rem;
+  color: var(--gold);
+  text-align: center;
+}
+
+/* A boss fight's label is in the computer's color, so it stands out from a normal fight. */
+.fight-label.boss {
+  color: var(--computer);
+}
+
+/* A boss's rule, once it has happened: a line under the fight number. */
+.boss-rule {
+  margin: -0.3rem 0 0.7rem;
+  padding: 0.35rem 0.6rem;
+  border: 2px solid var(--computer);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* The Thief's fight: the player's Jokers are shown but crossed out. */
+.joker-list.stolen .joker-chip {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+/* After a fight in a run: on to the next one, the run won, or the run over. */
+.run-end {
+  margin: 0.25rem 0 0.6rem;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.run-end.next,
+.run-end.won {
+  color: var(--gold);
+}
+
+.run-end.lost {
+  color: var(--computer);
+}
+
+/* The dev-only "win fight" shortcut: plain and dashed so it's clearly not part of the game. */
+.dev-win {
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: transparent;
+  border: var(--px) dashed var(--muted);
+  cursor: pointer;
+}
+
+/* The shop between fights. */
+.shop h2 {
+  margin: 0 0 0.4rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 1rem;
+  color: var(--gold);
+}
+
+.shop-intro {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Tight enough that the 3 offers fit beside the board on a laptop without scrolling. */
+.shop-items {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: var(--px);
+  list-style: none;
+}
+
+.shop-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.6rem;
+  background: var(--panel);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+}
+
+.shop-item.sold {
+  opacity: 0.55;
+}
+
+.shop-item .mini-cards {
+  align-items: center;
+}
+
+.shop-text p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.shop-text .shop-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.shop-message {
+  margin: 0 0 0.75rem;
+  text-align: center;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+/* On narrow screens the Buy button goes under the item. */
+@media (max-width: 520px) {
+  .shop-item {
+    grid-template-columns: auto 1fr;
+  }
+
+  .shop-buy {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phones and narrow windows (Jonas's friends, 2026-11-30): no page scrolling.
+   A thin bar on top, the board filling the middle, and at the bottom the
+   status, Play and a drawer for the hand that opens with "Your hand". */
+#app.phone {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0.4rem;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0.4rem;
+  overflow: hidden;
+}
+
+#app.phone .board-area {
+  flex: 1 1 0;
+  min-height: 6rem;
+  max-height: none;
+}
+
+.phone-top-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.phone-top-row .fight-row {
+  flex: 1;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.phone-menu-button,
+.phone-hand-toggle {
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6rem;
+  color: var(--ink);
+  background: var(--secondary, #b9c6e8);
+  border: none;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+  cursor: pointer;
+}
+
+/* The menu: the title and the Rules, Tutorial and New game buttons, under the top bar. */
+.phone-top .top {
+  margin-bottom: 0.4rem;
+}
+
+.phone-top h1 {
+  display: none;
+}
+
+/* The gold totals on one short line each. */
+#app.phone .scores {
+  gap: 0.5rem;
+}
+
+#app.phone .gold-panel {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.5rem;
+  padding: 0.3rem 0.5rem;
+}
+
+#app.phone .gold-label {
+  font-size: 0.75rem;
+}
+
+#app.phone .gold-amount {
+  font-size: 0.85rem;
+}
+
+#app.phone .coin-sprite {
+  width: 1rem;
+  height: 1rem;
+}
+
+#app.phone .clock {
+  width: 100%;
+  font-size: 0.7rem;
+}
+
+#app.phone .boss-rule,
+#app.phone .sudden-death {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+}
+
+#app.phone .status {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+}
+
+#app.phone .run-end {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+}
+
+#app.phone .play-again {
+  display: block;
+  margin: 0 auto 0.3rem;
+}
+
+#app.phone .tutorial {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+}
+
+/* The hand toggle and the Play, Discard and Pass buttons share one row. */
+.phone-hand-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.phone-hand-bar .actions {
+  display: contents;
+}
+
+/* Smaller than on laptops, so the toggle, Play, Discard and Pass fit in about two rows. */
+.phone-hand-bar button,
+.phone-hand-bar .actions button {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.55rem;
+}
+
+/* The drawer: the last move and the hand, scrolling inside itself if it's taller than half the screen. */
+.phone-drawer {
+  flex: 0 1 auto;
+  max-height: 55%;
+  overflow-y: auto;
+  padding: var(--px);
+}
+
+.phone-drawer.closed {
+  display: none;
+}
+
+.phone-drawer .hand-heading h2 {
+  margin: 0.3rem 0;
+  font-size: 0.7rem;
+}
+
+/* Eight cards in one row, so the hand takes one short strip of the screen. */
+.phone-drawer .hand {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.35rem;
+}

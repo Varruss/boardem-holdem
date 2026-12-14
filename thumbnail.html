@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Board'em Hold'em thumbnail</title>
+    <!--
+      The YouTube thumbnail for Jonas's video (2026-12-01), built from the game's
+      own pieces: the real game in the background, mid-run, and two of its pixel
+      cards in front. Open it with `npm run dev` at /thumbnail.html; it's not part
+      of the published game. 1280×720 is YouTube's thumbnail size.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 720px;
+        overflow: hidden;
+      }
+
+      .thumbnail {
+        position: relative;
+        width: 1280px;
+        height: 720px;
+        overflow: hidden;
+        background: #120c2e;
+      }
+
+      /* The real game, mid-fight, a little dimmed so the cards and title stand out. */
+      .game {
+        position: absolute;
+        inset: 0;
+        width: 1280px;
+        height: 720px;
+        border: none;
+        filter: brightness(0.55) saturate(1.1);
+      }
+
+      .shade {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse at 62% 55%, transparent 30%, rgba(5, 3, 20, 0.65) 100%);
+      }
+
+      .title {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 40px;
+        margin: 0;
+        text-align: center;
+        font-family: "Press Start 2P", monospace;
+        font-size: 74px;
+        line-height: 1.2;
+        color: var(--gold);
+        text-shadow:
+          6px 6px 0 var(--gold-dark),
+          12px 12px 0 var(--ink);
+        -webkit-text-stroke: 3px var(--ink);
+        paint-order: stroke fill;
+      }
+
+      /* A pair of aces, the second tucked behind and tilted, like a hand being shown. */
+      .pair {
+        position: absolute;
+        left: 50%;
+        top: 210px;
+        width: 520px;
+        height: 460px;
+        transform: translateX(-50%);
+        --px: 9px;
+      }
+
+      /* The game's laptop styles cap a hand card's width to fit the hand; these two are much bigger. */
+      .pair .hand-card {
+        position: absolute;
+        width: 270px;
+        max-width: none;
+        box-shadow:
+          0 calc(var(--px) * -1) 0 0 var(--ink),
+          0 var(--px) 0 0 var(--ink),
+          calc(var(--px) * -1) 0 0 0 var(--ink),
+          var(--px) 0 0 0 var(--ink),
+          calc(var(--px) * 2) calc(var(--px) * 3) 0 0 rgba(0, 0, 0, 0.55);
+      }
+
+      .pair .back-card {
+        left: 210px;
+        top: 30px;
+        transform: rotate(14deg);
+      }
+
+      .pair .front-card {
+        left: 40px;
+        top: 0;
+        transform: rotate(-8deg);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="thumbnail">
+      <iframe class="game" title="The game, mid-fight"></iframe>
+      <div class="shade"></div>
+      <h1 class="title">Board'em Hold'em</h1>
+      <div class="pair"></div>
+    </div>
+    <script type="module" src="/src/thumbnail.ts"></script>
+  </body>
+</html>

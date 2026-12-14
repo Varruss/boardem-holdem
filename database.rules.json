@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$code.matches(/^[A-HJ-NP-Z]{4}$/) && newData.hasChildren(['gameJson', 'guestJoined', 'createdAt'])",
+        "gameJson": { ".validate": "newData.isString() && newData.val().length < 50000" },
+        "guestJoined": { ".validate": "newData.isBoolean()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "present": {
+          "player": { ".validate": "newData.isBoolean()" },
+          "computer": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
